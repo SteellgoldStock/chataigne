@@ -1,0 +1,18 @@
+{
+  "name": "cheval",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Cheval - visite les salons vocaux Obstacle #1 a #8 du Royaume",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@discordjs/voice": "^0.19.2",
+    "discord.js": "^14.28.1"
+  }
+}
