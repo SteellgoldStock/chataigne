@@ -10,7 +10,23 @@ function setAttr(tag, name, value) {
   return tag.replace(/\s*\/?>$/, (end) => ` ${name}="${value}"${end}`);
 }
 
-/** Recadre le portrait SVG (32x20) dans un carre centre avec un peu de marge, taille avatar Discord. */
+/** Couleurs des pixels du haut (ciel) et du bas (sol) du portrait, lues dans les paths du SVG. */
+export function edgeColors(svg) {
+  const runs = [];
+  for (const [, attrs] of String(svg).matchAll(/<path\b([^>]*)\/?>/g)) {
+    const fill = /fill="([^"]+)"/.exec(attrs)?.[1];
+    const d = /d="([^"]+)"/.exec(attrs)?.[1];
+    if (!fill || !d) continue;
+    for (const run of d.matchAll(/M(\d+) (\d+)h\d+v1h-\d+z/g)) {
+      runs.push({ fill, x: Number(run[1]), y: Number(run[2]) });
+    }
+  }
+  if (runs.length === 0) return { sky: null, ground: null };
+  const leftmost = (row) => runs.filter((r) => r.y === row).sort((a, b) => a.x - b.x)[0]?.fill ?? null;
+  return { sky: leftmost(0), ground: leftmost(Math.max(...runs.map((r) => r.y))) };
+}
+
+/** Recadre le portrait SVG (32x20) en carre : le ciel prolonge le haut, le sol prolonge le bas. */
 export function squareSvg(svg, size = AVATAR_SIZE) {
   const text = String(svg);
   const open = /<svg\b[^>]*>/.exec(text)?.[0];
@@ -32,7 +48,14 @@ export function squareSvg(svg, size = AVATAR_SIZE) {
   let next = setAttr(open, 'viewBox', `${sx} ${sy} ${side} ${side}`);
   next = setAttr(next, 'width', String(size));
   next = setAttr(next, 'height', String(size));
-  return text.replace(open, next);
+
+  // Comme le cadrage Figma : couleur du haut etendue jusqu'au bord haut, celle du bas jusqu'au bord bas.
+  const { sky, ground } = edgeColors(text);
+  let backdrop = '';
+  if (sky) backdrop += `<rect x="${sx}" y="${sy}" width="${side}" height="${y - sy}" fill="${sky}"/>`;
+  if (ground) backdrop += `<rect x="${sx}" y="${y + h}" width="${side}" height="${sy + side - (y + h)}" fill="${ground}"/>`;
+
+  return text.replace(open, next + backdrop);
 }
 
 export function renderAvatarPng(svg, size = AVATAR_SIZE) {

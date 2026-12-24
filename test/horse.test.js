@@ -4,10 +4,22 @@ import { mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { stringify } from 'devalue';
-import { renderAvatarPng, squareSvg, syncHorseProfile } from '../src/horse.js';
+import { edgeColors, renderAvatarPng, squareSvg, syncHorseProfile } from '../src/horse.js';
 import { readStats } from '../src/store.js';
 
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 20" width="32" height="20" shape-rendering="crispEdges"><path fill="#8A4314" d="M0 0h32v1h-32z"/></svg>';
+
+const SCENE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 20" width="32" height="20" shape-rendering="crispEdges">'
+  + '<path fill="#24507F" d="M0 0h32v1h-32zM0 1h32v1h-32zM19 8h1v1h-1z"/>'
+  + '<path fill="#8A4314" d="M10 9h4v1h-4z"/>'
+  + '<path fill="#2E7A3B" d="M0 19h13v1h-13zM17 19h15v1h-15z"/>'
+  + '<path fill="#4FB35F" d="M13 19h4v1h-4z"/>'
+  + '</svg>';
+
+test('edgeColors lit la couleur du haut et celle du bas', () => {
+  assert.deepEqual(edgeColors(SCENE), { sky: '#24507F', ground: '#2E7A3B' });
+  assert.deepEqual(edgeColors('<svg></svg>'), { sky: null, ground: null });
+});
 
 test('squareSvg recadre le portrait en carre', () => {
   const out = squareSvg(SVG, 512);
@@ -16,6 +28,14 @@ test('squareSvg recadre le portrait en carre', () => {
   assert.match(out, /height="512"/);
   assert.match(out, /d="M0 0h32v1h-32z"/);
   assert.throws(() => squareSvg('pas un svg'), /SVG invalide/);
+});
+
+test('squareSvg prolonge le ciel en haut et le sol en bas jusqu aux bords', () => {
+  const out = squareSvg(SCENE, 512);
+  assert.match(out, /<rect x="-2.5" y="-8.5" width="37" height="8.5" fill="#24507F"\/>/);
+  assert.match(out, /<rect x="-2.5" y="20" width="37" height="8.5" fill="#2E7A3B"\/>/);
+  // les deux fonds sont poses avant le dessin, donc derriere le cheval
+  assert.ok(out.indexOf('fill="#24507F"/>') < out.indexOf('<path'));
 });
 
 test('renderAvatarPng produit un PNG carre', () => {
