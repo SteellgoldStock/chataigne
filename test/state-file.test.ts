@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_STATS_FILE, isPersistentStatsFile, resolveStatsFile } from '../src/store.js';
+import { mkdtempSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { writeStats } from '../src/store.js';
+import { DEFAULT_STATS_FILE, ensureStats, isPersistentStatsFile, readStats, resolveStatsFile } from '../src/store.js';
 
 test('resolveStatsFile: falls back to the default file when nothing is set', () => {
   assert.equal(resolveStatsFile({}), DEFAULT_STATS_FILE);
@@ -33,4 +37,23 @@ test('isPersistentStatsFile: true only inside the mounted volume', () => {
 test('isPersistentStatsFile: false without a mounted volume', () => {
   assert.equal(isPersistentStatsFile('/data/stats.json', {}), false);
   assert.equal(isPersistentStatsFile(DEFAULT_STATS_FILE, {}), false);
+});
+
+test('ensureStats: creates the state file with the seed when it is missing', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'cheval-')), 'stats.json');
+  assert.equal(ensureStats(file, 26085).jumps, 26085);
+  assert.equal(readStats(file).jumps, 26085);
+});
+
+test('ensureStats: never reseeds an existing counter', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'cheval-')), 'stats.json');
+  ensureStats(file, 26085);
+  writeStats(file, { jumps: 26100, horse: null });
+  assert.equal(ensureStats(file, 26085).jumps, 26100);
+  assert.equal(readStats(file).jumps, 26100);
+});
+
+test('ensureStats: ignores a negative or invalid seed', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'cheval-')), 'stats.json');
+  assert.equal(ensureStats(file, -10).jumps, 0);
 });

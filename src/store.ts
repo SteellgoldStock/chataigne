@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 export const DEFAULT_STATS_FILE = 'data/stats.json';
@@ -74,6 +74,17 @@ export function writeStats(file: string, stats: Stats): Stats {
   writeFileSync(tmp, `${JSON.stringify(stats, null, 2)}\n`);
   renameSync(tmp, file);
   return stats;
+}
+
+/**
+ * Creates the state file with `seed` jumps when it does not exist yet, so a fresh
+ * deploy starts from the jumps that were never counted instead of zero.
+ * Does nothing when the file is already there: the seed is applied only once.
+ */
+export function ensureStats(file: string, seed: number): Stats {
+  if (existsSync(file)) return readStats(file);
+  const jumps = Number.isFinite(seed) ? Math.max(0, Math.trunc(seed)) : 0;
+  return writeStats(file, { jumps, horse: null });
 }
 
 /** Adds delta (default 1) to the voice channel jump counter. */
