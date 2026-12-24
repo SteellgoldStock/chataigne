@@ -1,31 +1,48 @@
 # Cheval
 
-Bot qui rejoint en boucle les salons vocaux `Obstacle #1` a `Obstacle #8` du serveur, y reste quelques secondes, puis passe au suivant.
+Discord bot that loops through the voice channels `Obstacle #1` to `Obstacle #8` of the server, stays a few seconds in each one, then moves on to the next.
 
-La cible est en dur dans `src/targets.js` : la liste `TARGET_CHANNELS` contient les 8 noms exacts, et aucun autre salon vocal n'est visite.
+The targets are hard-coded in `src/targets.ts`: the `TARGET_CHANNELS` list holds the 8 exact names, and no other voice channel is visited.
 
-## Statisques et cheval
+## Stats and horse
 
-- Chaque saut (connexion reussie dans un salon cible) incremente un compteur `jumps` dans `data/stats.json` (ou `STATS_FILE`).
-- Commande slash `/stats` : renvoie le nombre total de sauts depuis le debut, plus le dernier gagnant applique.
-- Le bot se renomme et prend l'avatar du dernier gagnant du [Tierce du Royaume](https://royaume-games.camilledugas.me/games/tierce) : course lue sur le site, portrait `.../portraits/<slug>.svg` rendu en PNG carre 512x512, puis `setAvatar` + `setUsername` uniquement quand le gagnant change.
-- Le portrait source fait 32x20 (rectangle) : pour le carre, le cadrage garde l'image entiere avec 15% de marge, et les marges sont remplies avec la couleur du haut du portrait (le ciel) en haut et la couleur du bas (le sol) en bas, comme sur la maitresse Figma.
+- Every jump (successful connection to a target channel) increments a `jumps` counter in `data/stats.json` (or `STATS_FILE`).
+- `/stats` slash command: returns the total number of jumps since the start, plus the last applied winner.
+- The bot renames itself and takes the avatar of the latest winner of the [Tierce du Royaume](https://royaume-games.camilledugas.me/games/tierce): the race is read from the website, the portrait `.../portraits/<slug>.svg` is rendered as a 512x512 square PNG, then `setAvatar` + `setUsername` are only called when the winner changes.
+- The source portrait is 32x20 (a rectangle): to get the square, the crop keeps the whole image with a 15% margin, and the margins are filled with the top color of the portrait (the sky) at the top and the bottom color (the ground) at the bottom, like the Figma frame.
 
-## Variables
+## Environment variables
 
-- `DISCORD_TOKEN` (obligatoire) : token du bot.
-- `GUILD_ID` (optionnel) : serveur cible, `1095123126746099834` par defaut (LE ROYAUME).
-- `STAY_SECONDS` (optionnel, defaut `2`) : temps passe dans chaque salon.
-- `GAP_SECONDS` (optionnel, defaut `1`) : pause entre deux salons.
-- `STATS_FILE` (optionnel, defaut `data/stats.json`) : fichier d'etat (compteur de sauts + cheval applique).
-- `HORSE_SYNC_MINUTES` (optionnel, defaut `10`) : intervalle de verification du dernier gagnant du Tierce, `0` pour desactiver.
+- `DISCORD_TOKEN` (required): bot token.
+- `GUILD_ID` (optional): target guild, defaults to `1095123126746099834` (LE ROYAUME).
+- `STAY_SECONDS` (optional, default `2`): time spent in each channel.
+- `GAP_SECONDS` (optional, default `1`): pause between two channels.
+- `STATS_FILE` (optional, default `data/stats.json`): state file (jump counter + applied horse).
+- `HORSE_SYNC_MINUTES` (optional, default `10`): interval for checking the latest Tierce winner, `0` to disable.
 
-Le systeme de fichiers de Railway est ephemere : monter un volume (ex: `/data`) et mettre `STATS_FILE=/data/stats.json` pour conserver le compteur entre les redeploiements.
+The Railway filesystem is ephemeral: mount a volume (e.g. `/data`) and set `STATS_FILE=/data/stats.json` to keep the counter across redeployments.
 
-## Lancer
+## Project layout
+
+- `src/index.ts`: Discord client, voice loop, `/stats` command, horse sync loop.
+- `src/targets.ts`: hard-coded target channel list and selection.
+- `src/tierce.ts`: scraping of the latest Tierce winner.
+- `src/horse.ts`: avatar crop/render and bot profile update.
+- `src/store.ts`: state file persistence.
+- `test/`: `node:test` tests, one file per module.
+
+## Run
 
 ```sh
 npm install
 npm test
+npm run typecheck
+npm run build
 DISCORD_TOKEN=... npm start
 ```
+
+`npm run build` compiles the TypeScript sources to `dist/` and `npm start` runs `dist/src/index.js`.
+
+## Deploy on Railway
+
+Zero configuration: Railway (Railpack) installs dependencies, runs `npm run build` because the script exists, then `npm start`. Leave the dashboard Start Command empty and keep only the environment variables above. `npm start` does not build on purpose, so the bot still boots if devDependencies (and `tsc`) are pruned from the runtime image.

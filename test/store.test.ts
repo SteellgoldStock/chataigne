@@ -5,13 +5,13 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { readStats, writeStats, bumpJumps, setHorse } from '../src/store.js';
 
-const tmpFile = () => join(mkdtempSync(join(tmpdir(), 'cheval-')), 'nested', 'stats.json');
+const tmpFile = (): string => join(mkdtempSync(join(tmpdir(), 'cheval-')), 'nested', 'stats.json');
 
-test('etat vide quand le fichier n existe pas encore', () => {
+test('empty state when the file does not exist yet', () => {
   assert.deepEqual(readStats(tmpFile()), { jumps: 0, horse: null });
 });
 
-test('bumpJumps incremente et persiste sur disque', () => {
+test('bumpJumps increments and persists to disk', () => {
   const file = tmpFile();
   bumpJumps(file);
   const stats = bumpJumps(file);
@@ -19,7 +19,7 @@ test('bumpJumps incremente et persiste sur disque', () => {
   assert.equal(readStats(file).jumps, 2);
 });
 
-test('setHorse conserve le compteur de sauts', () => {
+test('setHorse keeps the jump counter', () => {
   const file = tmpFile();
   bumpJumps(file, 5);
   setHorse(file, { slug: 'sesame', name: 'Sésame', raceNumber: 4 });
@@ -28,9 +28,9 @@ test('setHorse conserve le compteur de sauts', () => {
   assert.deepEqual(stats.horse, { slug: 'sesame', name: 'Sésame', raceNumber: 4 });
 });
 
-test('fichier corrompu : on retombe sur un etat vide', () => {
+test('corrupted file: falls back to an empty state', () => {
   const file = tmpFile();
-  writeStats(file, { jumps: 1 });
+  writeStats(file, { jumps: 1, horse: null });
   writeFileSync(file, '{oops');
   assert.deepEqual(readStats(file), { jumps: 0, horse: null });
 });

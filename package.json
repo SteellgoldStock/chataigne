@@ -2,19 +2,26 @@
   "name": "cheval",
   "version": "2.0.0",
   "private": true,
-  "description": "Cheval - visite les salons vocaux Obstacle #1 a #8 du Royaume",
+  "description": "Cheval - loops through voice channels Obstacle #1 to #8 of the Royaume",
   "type": "module",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "start": "node src/index.js",
-    "test": "node --test test/"
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/src/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
     "@discordjs/voice": "^0.19.2",
     "@resvg/resvg-js": "^2.6.2",
     "devalue": "^6.0.4",
     "discord.js": "^14.28.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
   }
 }
