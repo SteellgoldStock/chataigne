@@ -22,6 +22,7 @@ Always run `npm test` and `npm run typecheck` before pushing. `npm start` needs 
 
 - `src/index.ts`: Discord wiring only (client, voice loop, slash command, sync loop). Keep business logic out of it so it stays testable.
 - `src/schedule.ts`: 09:00–00:00 Paris active window (pure date helpers, no side effects).
+- `src/jumps.ts`: jump cadence and starting value of the counter (`JUMPS_SEED`, pure helpers).
 - `src/targets.ts`: target channel list and channel selection.
 - `src/tierce.ts`: fetching and parsing the Tierce website.
 - `src/horse.ts`: SVG crop, PNG rendering, profile sync.

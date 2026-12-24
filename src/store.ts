@@ -1,7 +1,39 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 
 export const DEFAULT_STATS_FILE = 'data/stats.json';
+
+/** File name used inside a mounted volume. */
+const VOLUME_STATE_FILE = 'stats.json';
+
+/** Minimal environment shape needed to locate the state file. */
+export type StatsEnv = {
+  STATS_FILE?: string;
+  RAILWAY_VOLUME_MOUNT_PATH?: string;
+};
+
+/**
+ * Picks the state file:
+ * 1. STATS_FILE when set (explicit choice, always wins),
+ * 2. stats.json inside the mounted volume when the host exposes RAILWAY_VOLUME_MOUNT_PATH (Railway does),
+ * 3. DEFAULT_STATS_FILE otherwise, which lives in the ephemeral container filesystem.
+ */
+export function resolveStatsFile(env: StatsEnv = process.env): string {
+  const explicit = env.STATS_FILE?.trim();
+  if (explicit) return explicit;
+  const mount = env.RAILWAY_VOLUME_MOUNT_PATH?.trim();
+  if (mount) return join(mount, VOLUME_STATE_FILE);
+  return DEFAULT_STATS_FILE;
+}
+
+/** True when the state file sits inside the mounted volume, so it survives a redeploy. */
+export function isPersistentStatsFile(file: string, env: StatsEnv = process.env): boolean {
+  const mount = env.RAILWAY_VOLUME_MOUNT_PATH?.trim();
+  if (!mount) return false;
+  const target = resolve(file);
+  const root = resolve(mount);
+  return target === root || target.startsWith(`${root}/`);
+}
 
 /** Horse profile applied to the bot account (last Tierce winner). */
 export interface Horse {
@@ -42,6 +74,17 @@ export function writeStats(file: string, stats: Stats): Stats {
   writeFileSync(tmp, `${JSON.stringify(stats, null, 2)}\n`);
   renameSync(tmp, file);
   return stats;
+}
+
+/**
+ * Creates the state file with `seed` jumps when it does not exist yet, so a fresh
+ * deploy starts from the jumps that were never counted instead of zero.
+ * Does nothing when the file is already there: the seed is applied only once.
+ */
+export function ensureStats(file: string, seed: number): Stats {
+  if (existsSync(file)) return readStats(file);
+  const jumps = Number.isFinite(seed) ? Math.max(0, Math.trunc(seed)) : 0;
+  return writeStats(file, { jumps, horse: null });
 }
 
 /** Adds delta (default 1) to the voice channel jump counter. */
