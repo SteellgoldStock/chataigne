@@ -9,6 +9,7 @@ La cible est en dur dans `src/targets.js` : la liste `TARGET_CHANNELS` contient 
 - Chaque saut (connexion reussie dans un salon cible) incremente un compteur `jumps` dans `data/stats.json` (ou `STATS_FILE`).
 - Commande slash `/stats` : renvoie le nombre total de sauts depuis le debut, plus le dernier gagnant applique.
 - Le bot se renomme et prend l'avatar du dernier gagnant du [Tierce du Royaume](https://royaume-games.camilledugas.me/games/tierce) : course lue sur le site, portrait `.../portraits/<slug>.svg` rendu en PNG carre 512x512, puis `setAvatar` + `setUsername` uniquement quand le gagnant change.
+- Le portrait source fait 32x20 (rectangle) : pour le carre, le cadrage garde l'image entiere avec 15% de marge, et les marges sont remplies avec la couleur du haut du portrait (le ciel) en haut et la couleur du bas (le sol) en bas, comme sur la maitresse Figma.
 
 ## Variables
 
