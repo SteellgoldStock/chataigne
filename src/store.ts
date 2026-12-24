@@ -8,6 +8,8 @@ export interface Horse {
   slug: string;
   name: string;
   raceNumber: number | null;
+  /** Version of the avatar renderer used for the last upload (see AVATAR_VERSION). */
+  avatarVersion?: number;
 }
 
 /** Persisted state: voice channel jump counter + applied horse profile. */

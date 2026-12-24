@@ -8,8 +8,8 @@ The targets are hard-coded in `src/targets.ts`: the `TARGET_CHANNELS` list holds
 
 - Every jump (successful connection to a target channel) increments a `jumps` counter in `data/stats.json` (or `STATS_FILE`).
 - `/stats` slash command: returns the total number of jumps since the start, plus the last applied winner.
-- The bot renames itself and takes the avatar of the latest winner of the [Tierce du Royaume](https://royaume-games.camilledugas.me/games/tierce): the race is read from the website, the portrait `.../portraits/<slug>.svg` is rendered as a 512x512 square PNG, then `setAvatar` + `setUsername` are only called when the winner changes.
-- The source portrait is 32x20 (a rectangle): to get the square, the crop keeps the whole image with a 15% margin, and the margins are filled with the top color of the portrait (the sky) at the top and the bottom color (the ground) at the bottom, like the Figma frame.
+- The bot renames itself and takes the avatar of the latest winner of the [Tierce du Royaume](https://royaume-games.camilledugas.me/games/tierce): the race is read from the website, the portrait `.../portraits/<slug>.svg` is rendered as a 512x512 square PNG, then `setAvatar` + `setUsername` are only called when the winner changes or when `AVATAR_VERSION` (in `src/horse.ts`) is bumped so an avatar already uploaded gets rendered again.
+- The source portrait is 32x20 (a rectangle): to get the square, the crop keeps the whole image with a 15% margin. The top margin is filled with the top color of the portrait (the sky), the bottom margin with the bottom color (the ground), and each row is stretched to the left and right borders, so the PNG has no transparent pixel at all.
 
 ## Environment variables
 
