@@ -1,5 +1,7 @@
 import { Client, Events, GatewayIntentBits, SlashCommandBuilder } from 'discord.js';
+import type { Guild } from 'discord.js';
 import { getVoiceConnection, joinVoiceChannel } from '@discordjs/voice';
+import type { VoiceConnection } from '@discordjs/voice';
 import { TARGET_CHANNELS, pickTargetChannels } from './targets.js';
 import { bumpJumps, readStats } from './store.js';
 import { syncHorseProfile } from './horse.js';
@@ -13,7 +15,7 @@ const STATS_FILE = process.env.STATS_FILE || 'data/stats.json';
 const HORSE_SYNC_MINUTES = Math.max(0, Number(process.env.HORSE_SYNC_MINUTES ?? 10));
 
 if (!TOKEN) {
-  console.error('DISCORD_TOKEN manquant');
+  console.error('missing DISCORD_TOKEN');
   process.exit(1);
 }
 
@@ -24,7 +26,7 @@ const STATS_COMMAND = new SlashCommandBuilder()
 
 let stopping = false;
 
-const sleep = (ms) => new Promise((resolve) => {
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => {
   const timer = setTimeout(resolve, ms);
   if (stopping) clearTimeout(timer);
 });
@@ -33,29 +35,32 @@ const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates],
 });
 
-async function waitForReady(connection, timeoutMs) {
-  if (connection.state.status === 'ready') return true;
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => {
+function waitForReady(connection: VoiceConnection, timeoutMs: number): Promise<boolean> {
+  if (connection.state.status === 'ready') return Promise.resolve(true);
+  return new Promise<boolean>((resolve) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const done = (value: boolean): void => {
+      if (timer) clearTimeout(timer);
       connection.off('stateChange', onChange);
-      resolve(false);
-    }, timeoutMs);
-    function onChange(oldState, newState) {
-      if (newState.status === 'ready') {
-        clearTimeout(timer);
-        connection.off('stateChange', onChange);
-        resolve(true);
-      } else if (newState.status === 'destroyed') {
-        clearTimeout(timer);
-        connection.off('stateChange', onChange);
-        resolve(false);
-      }
-    }
+      resolve(value);
+    };
+    const onChange = (newState: VoiceConnection['state']): void => {
+      if (newState.status === 'ready') done(true);
+      else if (newState.status === 'destroyed') done(false);
+    };
+    timer = setTimeout(() => done(false), timeoutMs);
     connection.on('stateChange', onChange);
   });
 }
 
-async function visit(channel) {
+/** Minimal channel shape needed to connect to a voice channel. */
+interface VoiceTarget {
+  id: string;
+  name: string;
+  guild: Guild;
+}
+
+async function visit(channel: VoiceTarget): Promise<void> {
   console.log(`-> ${channel.name}`);
   const connection = joinVoiceChannel({
     channelId: channel.id,
@@ -64,14 +69,14 @@ async function visit(channel) {
     selfDeaf: true,
     selfMute: true,
   });
-  connection.on('error', (err) => console.error(`! ${channel.name}: ${err.message}`));
+  connection.on('error', (err: Error) => console.error(`! ${channel.name}: ${err.message}`));
 
   const ready = await waitForReady(connection, JOIN_TIMEOUT_MS);
   if (ready) {
     const stats = bumpJumps(STATS_FILE);
-    console.log(`   connecte a ${channel.name} (saut n°${stats.jumps})`);
+    console.log(`   connected to ${channel.name} (jump #${stats.jumps})`);
   } else {
-    console.warn(`   echec de connexion a ${channel.name}`);
+    console.warn(`   failed to connect to ${channel.name}`);
   }
 
   await sleep(STAY_MS);
@@ -81,14 +86,14 @@ async function visit(channel) {
   console.log(`<- ${channel.name}`);
 }
 
-async function round() {
+async function round(): Promise<void> {
   const guild = await client.guilds.fetch(GUILD_ID);
   const channels = await guild.channels.fetch();
   const targets = pickTargetChannels(channels.values());
 
   const found = new Set(targets.map((c) => c.name));
   const missing = TARGET_CHANNELS.filter((name) => !found.has(name));
-  console.log(`tour: ${targets.length}/${TARGET_CHANNELS.length} salons${missing.length ? ` (absents: ${missing.join(', ')})` : ''}`);
+  console.log(`round: ${targets.length}/${TARGET_CHANNELS.length} channels${missing.length ? ` (missing: ${missing.join(', ')})` : ''}`);
 
   for (const channel of targets) {
     if (stopping) return;
@@ -98,29 +103,29 @@ async function round() {
   }
 }
 
-async function registerCommands() {
+async function registerCommands(): Promise<void> {
   const guild = await client.guilds.fetch(GUILD_ID);
   await guild.commands.set([STATS_COMMAND]);
-  console.log('commande /stats enregistree');
+  console.log('/stats command registered');
 }
 
-async function syncHorseLoop() {
+async function syncHorseLoop(): Promise<void> {
   while (!stopping) {
     try {
       const result = await syncHorseProfile({ client, statsFile: STATS_FILE });
-      if (result.changed) console.log(`profil cheval: ${result.name} (${result.slug}, course n°${result.raceNumber})`);
+      if (result.changed) console.log(`horse profile: ${result.name} (${result.slug}, race #${result.raceNumber})`);
     } catch (err) {
-      console.error(`sync cheval: ${err.message}`);
+      console.error(`horse sync: ${(err as Error).message}`);
     }
     if (stopping) return;
     await sleep(HORSE_SYNC_MINUTES * 60_000);
   }
 }
 
-async function shutdown(signal) {
+async function shutdown(signal: string): Promise<void> {
   if (stopping) return;
   stopping = true;
-  console.log(`arret (${signal})`);
+  console.log(`stopping (${signal})`);
   for (const guild of client.guilds.cache.values()) {
     getVoiceConnection(guild.id)?.destroy();
   }
@@ -139,31 +144,31 @@ client.on(Events.InteractionCreate, async (interaction) => {
   try {
     await interaction.reply({ content: lines.join('\n') });
   } catch (err) {
-    console.error(`reponse /stats impossible: ${err.message}`);
+    console.error(`/stats reply failed: ${(err as Error).message}`);
   }
 });
 
-client.once('clientReady', async () => {
-  console.log(`connecte en tant que ${client.user.tag}, ${TARGET_CHANNELS.length} salons cibles`);
+client.once(Events.ClientReady, async () => {
+  console.log(`logged in as ${client.user?.tag}, ${TARGET_CHANNELS.length} target channels`);
   try {
     await registerCommands();
   } catch (err) {
-    console.error(`enregistrement /stats impossible: ${err.message}`);
+    console.error(`/stats registration failed: ${(err as Error).message}`);
   }
   if (HORSE_SYNC_MINUTES > 0) void syncHorseLoop();
   while (!stopping) {
     try {
       await round();
     } catch (err) {
-      console.error(`erreur de tour: ${err.message}`);
+      console.error(`round error: ${(err as Error).message}`);
       await sleep(Math.max(GAP_MS, 3000));
     }
   }
 });
 
-client.on('error', (err) => console.error(`erreur client: ${err.message}`));
+client.on('error', (err: Error) => console.error(`client error: ${err.message}`));
 
-await client.login(TOKEN).catch((err) => {
-  console.error(`login impossible: ${err.message}`);
+await client.login(TOKEN).catch((err: Error) => {
+  console.error(`login failed: ${err.message}`);
   process.exit(1);
 });

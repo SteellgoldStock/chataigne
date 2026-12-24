@@ -1,18 +1,45 @@
 import { Resvg } from '@resvg/resvg-js';
 import { TIERCE_BASE_URL, fetchLastWinner, fetchText, portraitUrl } from './tierce.js';
+import type { FetchImpl, Logger, Winner } from './tierce.js';
 import { readStats, setHorse } from './store.js';
 
 export const AVATAR_SIZE = 512;
 
-function setAttr(tag, name, value) {
+/** Minimal client shape used to update the bot profile (easy to stub in tests). */
+export interface HorseClient {
+  user: {
+    username?: string | null;
+    setAvatar(avatar: Buffer): Promise<unknown>;
+    setUsername(username: string): Promise<unknown>;
+  } | null;
+}
+
+export interface EdgeColors {
+  sky: string | null;
+  ground: string | null;
+}
+
+export interface SyncHorseProfileOptions {
+  client: HorseClient;
+  statsFile: string;
+  base?: string;
+  fetchImpl?: FetchImpl;
+  log?: Logger;
+}
+
+export interface SyncHorseProfileResult extends Winner {
+  changed: boolean;
+}
+
+function setAttr(tag: string, name: string, value: string): string {
   const re = new RegExp(`\\s${name}="[^"]*"`);
   if (re.test(tag)) return tag.replace(re, ` ${name}="${value}"`);
   return tag.replace(/\s*\/?>$/, (end) => ` ${name}="${value}"${end}`);
 }
 
-/** Couleurs des pixels du haut (ciel) et du bas (sol) du portrait, lues dans les paths du SVG. */
-export function edgeColors(svg) {
-  const runs = [];
+/** Colors of the top (sky) and bottom (ground) pixels of the portrait, read from the SVG paths. */
+export function edgeColors(svg: string): EdgeColors {
+  const runs: { fill: string; x: number; y: number }[] = [];
   for (const [, attrs] of String(svg).matchAll(/<path\b([^>]*)\/?>/g)) {
     const fill = /fill="([^"]+)"/.exec(attrs)?.[1];
     const d = /d="([^"]+)"/.exec(attrs)?.[1];
@@ -22,22 +49,22 @@ export function edgeColors(svg) {
     }
   }
   if (runs.length === 0) return { sky: null, ground: null };
-  const leftmost = (row) => runs.filter((r) => r.y === row).sort((a, b) => a.x - b.x)[0]?.fill ?? null;
+  const leftmost = (row: number): string | null => runs.filter((r) => r.y === row).sort((a, b) => a.x - b.x)[0]?.fill ?? null;
   return { sky: leftmost(0), ground: leftmost(Math.max(...runs.map((r) => r.y))) };
 }
 
-/** Recadre le portrait SVG (32x20) en carre : le ciel prolonge le haut, le sol prolonge le bas. */
-export function squareSvg(svg, size = AVATAR_SIZE) {
+/** Crops the SVG portrait (32x20) into a square: sky extends the top, ground extends the bottom. */
+export function squareSvg(svg: string, size = AVATAR_SIZE): string {
   const text = String(svg);
   const open = /<svg\b[^>]*>/.exec(text)?.[0];
-  if (!open) throw new Error('SVG invalide');
+  if (!open) throw new Error('invalid SVG');
   let x = 0;
   let y = 0;
   let w = size;
   let h = size;
   const viewBox = /viewBox="([^"]+)"/.exec(open)?.[1];
   if (viewBox) {
-    [x, y, w, h] = viewBox.trim().split(/[\s,]+/).map(Number);
+    [x, y, w, h] = viewBox.trim().split(/[\s,]+/).map(Number) as [number, number, number, number];
   } else {
     w = Number(/\swidth="([\d.]+)"/.exec(open)?.[1] ?? size);
     h = Number(/\sheight="([\d.]+)"/.exec(open)?.[1] ?? size);
@@ -49,7 +76,7 @@ export function squareSvg(svg, size = AVATAR_SIZE) {
   next = setAttr(next, 'width', String(size));
   next = setAttr(next, 'height', String(size));
 
-  // Comme le cadrage Figma : couleur du haut etendue jusqu'au bord haut, celle du bas jusqu'au bord bas.
+  // Like the Figma frame: top color stretched to the top edge, bottom color stretched to the bottom edge.
   const { sky, ground } = edgeColors(text);
   let backdrop = '';
   if (sky) backdrop += `<rect x="${sx}" y="${sy}" width="${side}" height="${y - sy}" fill="${sky}"/>`;
@@ -58,20 +85,29 @@ export function squareSvg(svg, size = AVATAR_SIZE) {
   return text.replace(open, next + backdrop);
 }
 
-export function renderAvatarPng(svg, size = AVATAR_SIZE) {
+export function renderAvatarPng(svg: string, size = AVATAR_SIZE): Buffer {
   const drawn = new Resvg(squareSvg(svg, size), { fitTo: { mode: 'width', value: size } }).render();
   return Buffer.from(drawn.asPng());
 }
 
 /**
- * Aligne le pseudo et l'avatar du bot sur le dernier gagnant du Tierce.
- * N'appelle Discord que si le cheval change vraiment.
+ * Aligns the bot username and avatar with the latest Tierce winner.
+ * Only calls Discord when the horse actually changes.
  */
-export async function syncHorseProfile({ client, statsFile, base = TIERCE_BASE_URL, fetchImpl = globalThis.fetch, log = console } = {}) {
+export async function syncHorseProfile({
+  client,
+  statsFile,
+  base = TIERCE_BASE_URL,
+  fetchImpl = globalThis.fetch,
+  log = console,
+}: SyncHorseProfileOptions): Promise<SyncHorseProfileResult> {
   const winner = await fetchLastWinner({ base, fetchImpl, log });
   const applied = readStats(statsFile).horse;
   const upToDate = applied?.slug === winner.slug && applied?.name === winner.name && client.user?.username === winner.name;
   if (upToDate) return { ...winner, changed: false };
+
+  const user = client.user;
+  if (!user) throw new Error('client user is not ready');
 
   const svg = await fetchText(portraitUrl(base, winner.slug), fetchImpl);
   const png = renderAvatarPng(svg);
@@ -79,16 +115,16 @@ export async function syncHorseProfile({ client, statsFile, base = TIERCE_BASE_U
   let avatarOk = false;
   let nameOk = false;
   try {
-    await client.user.setAvatar(png);
+    await user.setAvatar(png);
     avatarOk = true;
   } catch (err) {
-    log.warn(`avatar ${winner.slug} refuse: ${err.message}`);
+    log.warn(`avatar ${winner.slug} rejected: ${(err as Error).message}`);
   }
   try {
-    await client.user.setUsername(winner.name);
+    await user.setUsername(winner.name);
     nameOk = true;
   } catch (err) {
-    log.warn(`pseudo ${winner.name} refuse: ${err.message}`);
+    log.warn(`username ${winner.name} rejected: ${(err as Error).message}`);
   }
   if (avatarOk && nameOk) {
     setHorse(statsFile, { slug: winner.slug, name: winner.name, raceNumber: winner.raceNumber });
