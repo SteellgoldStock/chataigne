@@ -4,6 +4,8 @@ Discord bot that loops through the voice channels `Obstacle #1` to `Obstacle #8`
 
 The targets are hard-coded in `src/targets.ts`: the `TARGET_CHANNELS` list holds the 8 exact names, and no other voice channel is visited.
 
+The bot is only active from **09:00 to 00:00 (Paris time)**; outside of that window it leaves voice, stops hopping and pauses the horse profile sync, then resumes on its own at 09:00. The window lives in `src/schedule.ts` (`ACTIVE_START_HOUR`, `ACTIVE_END_HOUR`).
+
 ## Stats and horse
 
 - Every jump (successful connection to a target channel) increments a `jumps` counter in `data/stats.json` (or `STATS_FILE`).
@@ -25,6 +27,7 @@ The Railway filesystem is ephemeral: mount a volume (e.g. `/data`) and set `STAT
 ## Project layout
 
 - `src/index.ts`: Discord client, voice loop, `/stats` command, horse sync loop.
+- `src/schedule.ts`: 09:00–00:00 (Paris) active window check and time until next activation.
 - `src/targets.ts`: hard-coded target channel list and selection.
 - `src/tierce.ts`: scraping of the latest Tierce winner.
 - `src/horse.ts`: avatar crop/render and bot profile update.
