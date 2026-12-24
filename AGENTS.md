@@ -22,8 +22,8 @@ Always run `npm test` and `npm run typecheck` before pushing. `npm start` needs 
 
 - `src/index.ts`: Discord wiring only (client, voice loop, slash command, sync loop, obstacle setup/cleanup calls). Keep business logic out of it so it stays testable.
 - `src/schedule.ts`: 09:00–00:00 Paris active window (pure date helpers, no side effects).
-- `src/targets.ts`: target channel list and channel selection.
-- `src/obstacles.ts`: creates the missing `Obstacle #N` voice channels at 09:00 and deletes only the ones recorded as owned in the state file at midnight (pure planning helpers + thin guild interface, stubbed in tests).
+- `src/targets.ts`: target channel list, obstacle category ID (`OBSTACLE_CATEGORY_ID`) and channel selection.
+- `src/obstacles.ts`: creates the missing `Obstacle #N` voice channels inside the obstacle category at 09:00 and deletes only the ones recorded as owned in the state file at midnight, again only while they sit in that category (pure planning helpers + thin guild interface, stubbed in tests). Cheval never creates, visits or deletes anything outside `OBSTACLE_CATEGORY_ID`.
 - `src/tierce.ts`: fetching and parsing the Tierce website.
 - `src/horse.ts`: SVG crop, PNG rendering, profile sync.
 - `src/store.ts`: atomic JSON state file persistence.

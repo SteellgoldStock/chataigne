@@ -4,9 +4,15 @@ Discord bot that loops through the voice channels `Obstacle #1` to `Obstacle #8`
 
 The targets are hard-coded in `src/targets.ts`: the `TARGET_CHANNELS` list holds the 8 exact names, and no other voice channel is visited.
 
+Cheval only ever works inside one category, the obstacle category (`OBSTACLE_CATEGORY_ID` in `src/targets.ts`, `vocaux agents`, ID `1585568349780189214`), and never anywhere else:
+
+- It only visits `Obstacle #N` channels whose parent is that category; a same-name channel in another category is ignored.
+- It only creates channels inside that category (`parent: OBSTACLE_CATEGORY_ID`). If the category does not exist, nothing is created and the failure is logged.
+- It only deletes owned channels whose parent is still that category; an owned channel that moved out of it is left untouched and forgotten.
+
 The obstacle channels are managed by the bot itself (`src/obstacles.ts`):
 
-- When the active window starts (09:00), any missing `Obstacle #1` to `Obstacle #8` voice channel is created, and the IDs of the created channels are recorded in the state file (`ownedChannels`).
+- When the active window starts (09:00), any missing `Obstacle #1` to `Obstacle #8` voice channel is created in the obstacle category, and the IDs of the created channels are recorded in the state file (`ownedChannels`).
 - When the window ends (midnight, or at boot while inactive), Cheval deletes those recorded channels and only those: the state file lists IDs of channels Cheval created, so an `Obstacle #N` created by hand or by another bot is reused but never deleted.
 - Because ownership is stored in the state file, mount a volume and set `STATS_FILE` on Railway: a lost state file means the bot no longer knows which obstacle channels are its own (it will create nothing new while the channels exist, and delete nothing).
 
