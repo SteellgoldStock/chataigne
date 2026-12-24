@@ -20,9 +20,10 @@ Always run `npm test` and `npm run typecheck` before pushing. `npm start` needs 
 
 ## Layout
 
-- `src/index.ts`: Discord wiring only (client, voice loop, slash command, sync loop). Keep business logic out of it so it stays testable.
+- `src/index.ts`: Discord wiring only (client, voice loop, slash command, sync loop, obstacle setup/cleanup calls). Keep business logic out of it so it stays testable.
 - `src/schedule.ts`: 09:00–00:00 Paris active window (pure date helpers, no side effects).
 - `src/targets.ts`: target channel list and channel selection.
+- `src/obstacles.ts`: creates the missing `Obstacle #N` voice channels at 09:00 and deletes only the ones recorded as owned in the state file at midnight (pure planning helpers + thin guild interface, stubbed in tests).
 - `src/tierce.ts`: fetching and parsing the Tierce website.
 - `src/horse.ts`: SVG crop, PNG rendering, profile sync.
 - `src/store.ts`: atomic JSON state file persistence.
