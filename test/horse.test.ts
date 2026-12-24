@@ -101,7 +101,7 @@ test('syncHorseProfile sets username and avatar then remembers the horse', async
 test('syncHorseProfile uploads the avatar again when the renderer version changed', async () => {
   const statsFile = join(mkdtempSync(join(tmpdir(), 'cheval-')), 'stats.json');
   // state written before avatarVersion existed: same winner, but an old transparent avatar
-  writeStats(statsFile, { jumps: 3, horse: { slug: 'sesame', name: 'Sésame', raceNumber: 4 } });
+  writeStats(statsFile, { jumps: 3, horse: { slug: 'sesame', name: 'Sésame', raceNumber: 4 }, ownedChannels: [] });
   const base = 'https://example.test';
   const calls: string[] = [];
   const client: HorseClient = {

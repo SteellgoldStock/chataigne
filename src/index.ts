@@ -3,7 +3,9 @@ import type { Guild } from 'discord.js';
 import { getVoiceConnection, joinVoiceChannel } from '@discordjs/voice';
 import type { VoiceConnection } from '@discordjs/voice';
 import { TARGET_CHANNELS, pickTargetChannels } from './targets.js';
-import { bumpJumps, readStats } from './store.js';
+import { ensureObstacles, deleteObstacles } from './obstacles.js';
+import type { ObstacleGuild } from './obstacles.js';
+import { bumpJumps, readStats, setOwnedChannels } from './store.js';
 import { syncHorseProfile } from './horse.js';
 import { isActiveAt, msUntilActive } from './schedule.js';
 
@@ -112,6 +114,35 @@ async function round(): Promise<void> {
   }
 }
 
+/** Thin adapter over the guild so the obstacle logic only sees what it needs. */
+async function obstacleGuild(): Promise<ObstacleGuild> {
+  const guild = await client.guilds.fetch(GUILD_ID);
+  return {
+    channels: {
+      fetch: async () => [...(await guild.channels.fetch()).values()],
+      create: async (options) => guild.channels.create(options),
+    },
+  };
+}
+
+/** Creates the missing Obstacle #1..#8 voice channels and records the ones Cheval owns. */
+async function ensureOwnedObstacles(): Promise<void> {
+  const state = readStats(STATS_FILE);
+  const result = await ensureObstacles(await obstacleGuild(), state.ownedChannels);
+  setOwnedChannels(STATS_FILE, result.ownedIds);
+  if (result.created.length) console.log(`obstacles: created ${result.created.join(', ')}`);
+  else if (result.failed.length) console.log(`obstacles: ${result.failed.join(', ')} could not be created`);
+}
+
+/** Deletes the obstacle channels Cheval created itself (and only those); no-op when none is owned. */
+async function removeOwnedObstacles(): Promise<void> {
+  const state = readStats(STATS_FILE);
+  if (state.ownedChannels.length === 0) return;
+  const result = await deleteObstacles(await obstacleGuild(), state.ownedChannels);
+  setOwnedChannels(STATS_FILE, result.ownedIds);
+  if (result.deleted.length) console.log(`obstacles: deleted ${result.deleted.join(', ')} (day over)`);
+}
+
 async function registerCommands(): Promise<void> {
   const guild = await client.guilds.fetch(GUILD_ID);
   await guild.commands.set([STATS_COMMAND]);
@@ -166,9 +197,16 @@ client.once(Events.ClientReady, async () => {
   }
   if (HORSE_SYNC_MINUTES > 0) void syncHorseLoop();
   let pausedLogged = false;
+  let obstaclesReady = false;
   while (!stopping) {
     if (!isActiveAt(new Date())) {
       leaveVoiceChannels();
+      try {
+        await removeOwnedObstacles();
+      } catch (err) {
+        console.error(`obstacles cleanup: ${(err as Error).message}`);
+      }
+      obstaclesReady = false;
       const wait = Math.min(Math.max(msUntilActive(new Date()), 1000), INACTIVE_POLL_MS);
       if (!pausedLogged) {
         console.log(`outside the 09:00-00:00 window, pausing (resumes in ${Math.ceil(msUntilActive(new Date()) / 60_000)} min)`);
@@ -176,6 +214,16 @@ client.once(Events.ClientReady, async () => {
       }
       await sleep(wait);
       continue;
+    }
+    if (!obstaclesReady) {
+      try {
+        await ensureOwnedObstacles();
+        obstaclesReady = true;
+      } catch (err) {
+        console.error(`obstacles setup: ${(err as Error).message}`);
+        await sleep(Math.max(GAP_MS, 3000));
+        continue;
+      }
     }
     if (pausedLogged) {
       console.log('inside the 09:00-00:00 window, resuming');
