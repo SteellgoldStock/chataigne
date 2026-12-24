@@ -13,6 +13,8 @@
   },
   "dependencies": {
     "@discordjs/voice": "^0.19.2",
+    "@resvg/resvg-js": "^2.6.2",
+    "devalue": "^6.0.4",
     "discord.js": "^14.28.1"
   }
 }
