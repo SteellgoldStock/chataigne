@@ -37,7 +37,12 @@ The Railway filesystem is ephemeral: mount a volume (e.g. `/data`) and set `STAT
 npm install
 npm test
 npm run typecheck
+npm run build
 DISCORD_TOKEN=... npm start
 ```
 
-`npm start` builds the TypeScript sources to `dist/` (`prestart`) and runs `dist/src/index.js`.
+`npm run build` compiles the TypeScript sources to `dist/` and `npm start` runs `dist/src/index.js`.
+
+## Deploy on Railway
+
+Zero configuration: Railway (Railpack) installs dependencies, runs `npm run build` because the script exists, then `npm start`. Leave the dashboard Start Command empty and keep only the environment variables above. `npm start` does not build on purpose, so the bot still boots if devDependencies (and `tsc`) are pruned from the runtime image.

@@ -12,9 +12,11 @@ Cheval is a small Discord bot (Node.js, ESM, TypeScript) that joins the `Obstacl
 - `npm test`: run the test suite (`node:test` via `tsx`, files `test/*.test.ts`).
 - `npm run typecheck`: strict TypeScript check, no emit.
 - `npm run build`: compile to `dist/`.
-- `npm start`: build then run the bot (requires `DISCORD_TOKEN`).
+- `npm start`: run the compiled bot from `dist/` (requires `DISCORD_TOKEN` and a prior `npm run build`).
 
 Always run `npm test` and `npm run typecheck` before pushing. `npm start` needs a real bot token, so use tests with stubbed inputs instead.
+
+`start` never builds: Railway runs `npm run build` as its build step and may prune devDependencies (including `tsc`) from the runtime image, so a `prestart` build would crash at boot.
 
 ## Layout
 
