@@ -5,6 +5,7 @@ import type { VoiceConnection } from '@discordjs/voice';
 import { TARGET_CHANNELS, pickTargetChannels } from './targets.js';
 import { bumpJumps, readStats } from './store.js';
 import { syncHorseProfile } from './horse.js';
+import { isActiveAt, msUntilActive } from './schedule.js';
 
 const TOKEN = process.env.DISCORD_TOKEN;
 const GUILD_ID = process.env.GUILD_ID || '1095123126746099834';
@@ -13,6 +14,8 @@ const GAP_MS = Math.max(500, Number(process.env.GAP_SECONDS ?? 1) * 1000);
 const JOIN_TIMEOUT_MS = 20_000;
 const STATS_FILE = process.env.STATS_FILE || 'data/stats.json';
 const HORSE_SYNC_MINUTES = Math.max(0, Number(process.env.HORSE_SYNC_MINUTES ?? 10));
+// While outside the 09:00-00:00 window, re-check the clock every minute.
+const INACTIVE_POLL_MS = 60_000;
 
 if (!TOKEN) {
   console.error('missing DISCORD_TOKEN');
@@ -60,6 +63,12 @@ interface VoiceTarget {
   guild: Guild;
 }
 
+function leaveVoiceChannels(): void {
+  for (const guild of client.guilds.cache.values()) {
+    getVoiceConnection(guild.id)?.destroy();
+  }
+}
+
 async function visit(channel: VoiceTarget): Promise<void> {
   console.log(`-> ${channel.name}`);
   const connection = joinVoiceChannel({
@@ -96,9 +105,9 @@ async function round(): Promise<void> {
   console.log(`round: ${targets.length}/${TARGET_CHANNELS.length} channels${missing.length ? ` (missing: ${missing.join(', ')})` : ''}`);
 
   for (const channel of targets) {
-    if (stopping) return;
+    if (stopping || !isActiveAt(new Date())) return;
     await visit(channel);
-    if (stopping) return;
+    if (stopping || !isActiveAt(new Date())) return;
     await sleep(GAP_MS);
   }
 }
@@ -111,11 +120,13 @@ async function registerCommands(): Promise<void> {
 
 async function syncHorseLoop(): Promise<void> {
   while (!stopping) {
-    try {
-      const result = await syncHorseProfile({ client, statsFile: STATS_FILE });
-      if (result.changed) console.log(`horse profile: ${result.name} (${result.slug}, race #${result.raceNumber})`);
-    } catch (err) {
-      console.error(`horse sync: ${(err as Error).message}`);
+    if (isActiveAt(new Date())) {
+      try {
+        const result = await syncHorseProfile({ client, statsFile: STATS_FILE });
+        if (result.changed) console.log(`horse profile: ${result.name} (${result.slug}, race #${result.raceNumber})`);
+      } catch (err) {
+        console.error(`horse sync: ${(err as Error).message}`);
+      }
     }
     if (stopping) return;
     await sleep(HORSE_SYNC_MINUTES * 60_000);
@@ -126,9 +137,7 @@ async function shutdown(signal: string): Promise<void> {
   if (stopping) return;
   stopping = true;
   console.log(`stopping (${signal})`);
-  for (const guild of client.guilds.cache.values()) {
-    getVoiceConnection(guild.id)?.destroy();
-  }
+  leaveVoiceChannels();
   client.destroy();
   process.exit(0);
 }
@@ -156,7 +165,22 @@ client.once(Events.ClientReady, async () => {
     console.error(`/stats registration failed: ${(err as Error).message}`);
   }
   if (HORSE_SYNC_MINUTES > 0) void syncHorseLoop();
+  let pausedLogged = false;
   while (!stopping) {
+    if (!isActiveAt(new Date())) {
+      leaveVoiceChannels();
+      const wait = Math.min(Math.max(msUntilActive(new Date()), 1000), INACTIVE_POLL_MS);
+      if (!pausedLogged) {
+        console.log(`outside the 09:00-00:00 window, pausing (resumes in ${Math.ceil(msUntilActive(new Date()) / 60_000)} min)`);
+        pausedLogged = true;
+      }
+      await sleep(wait);
+      continue;
+    }
+    if (pausedLogged) {
+      console.log('inside the 09:00-00:00 window, resuming');
+      pausedLogged = false;
+    }
     try {
       await round();
     } catch (err) {
