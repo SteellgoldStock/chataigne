@@ -19,10 +19,10 @@ The bot is only active from **09:00 to 00:00 (Paris time)**; outside of that win
 - `GUILD_ID` (optional): target guild, defaults to `1095123126746099834` (LE ROYAUME).
 - `STAY_SECONDS` (optional, default `2`): time spent in each channel.
 - `GAP_SECONDS` (optional, default `1`): pause between two channels.
-- `STATS_FILE` (optional, default `data/stats.json`): state file (jump counter + applied horse).
+- `STATS_FILE` (optional): state file (jump counter + applied horse). When unset, the bot uses `stats.json` inside the mounted volume if the host exposes `RAILWAY_VOLUME_MOUNT_PATH`, otherwise `data/stats.json`.
 - `HORSE_SYNC_MINUTES` (optional, default `10`): interval for checking the latest Tierce winner, `0` to disable.
 
-The Railway filesystem is ephemeral: mount a volume (e.g. `/data`) and set `STATS_FILE=/data/stats.json` to keep the counter across redeployments.
+The Railway filesystem is ephemeral: mount a volume (e.g. `/data`) to keep the counter across redeployments. Railway sets `RAILWAY_VOLUME_MOUNT_PATH` to the mount path of the attached volume, so the bot picks `/data/stats.json` on its own and `STATS_FILE` is only needed to point at another file. The startup log prints the state file in use and whether it sits on a volume. Without a volume, stats restart from zero on every deploy.
 
 ## Project layout
 

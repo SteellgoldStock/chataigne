@@ -3,7 +3,7 @@ import type { Guild } from 'discord.js';
 import { getVoiceConnection, joinVoiceChannel } from '@discordjs/voice';
 import type { VoiceConnection } from '@discordjs/voice';
 import { TARGET_CHANNELS, pickTargetChannels } from './targets.js';
-import { bumpJumps, readStats } from './store.js';
+import { bumpJumps, isPersistentStatsFile, readStats, resolveStatsFile } from './store.js';
 import { syncHorseProfile } from './horse.js';
 import { isActiveAt, msUntilActive } from './schedule.js';
 
@@ -12,7 +12,8 @@ const GUILD_ID = process.env.GUILD_ID || '1095123126746099834';
 const STAY_MS = Math.max(500, Number(process.env.STAY_SECONDS ?? 2) * 1000);
 const GAP_MS = Math.max(500, Number(process.env.GAP_SECONDS ?? 1) * 1000);
 const JOIN_TIMEOUT_MS = 20_000;
-const STATS_FILE = process.env.STATS_FILE || 'data/stats.json';
+const STATS_FILE = resolveStatsFile();
+const STATS_PERSISTENT = isPersistentStatsFile(STATS_FILE);
 const HORSE_SYNC_MINUTES = Math.max(0, Number(process.env.HORSE_SYNC_MINUTES ?? 10));
 // While outside the 09:00-00:00 window, re-check the clock every minute.
 const INACTIVE_POLL_MS = 60_000;
@@ -159,6 +160,11 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
 client.once(Events.ClientReady, async () => {
   console.log(`logged in as ${client.user?.tag}, ${TARGET_CHANNELS.length} target channels`);
+  console.log(
+    STATS_PERSISTENT
+      ? `state file: ${STATS_FILE} (mounted volume, kept across redeploys)`
+      : `state file: ${STATS_FILE} (ephemeral: mount a volume and set STATS_FILE to keep stats across redeploys)`,
+  );
   try {
     await registerCommands();
   } catch (err) {
