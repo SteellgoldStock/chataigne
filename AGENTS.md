@@ -35,7 +35,7 @@ Always run `npm test` and `npm run typecheck` before pushing. `npm start` needs 
 - Do not add a dependency unless it is clearly needed; prefer Node built-ins (`node:test`, `node:fs`, `fetch`).
 - Never make network or Discord calls in tests: inject `fetchImpl`, stub the client and use temporary directories (`mkdtempSync(join(tmpdir(), ...))`).
 - The state file must never crash the bot: missing or corrupted data falls back to an empty state.
-- Avatar rendering must stay deterministic: `squareSvg` keeps the whole portrait and derives the sky/ground colors from the SVG itself, so every horse variant works without hard-coded colors.
+- Avatar rendering must stay deterministic and fully opaque: `squareSvg` keeps the whole portrait and derives the sky/ground colors from the SVG itself, so every horse variant works without hard-coded colors. The rendered square must never contain a transparent pixel (Discord crops avatars as a circle); bump `AVATAR_VERSION` in `src/horse.ts` whenever the rendering changes so the bot re-uploads the avatar of the current winner once after a deploy.
 
 ## Working on changes
 
